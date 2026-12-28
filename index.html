@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Hayvan Sağlığı Atlası</title><meta name="theme-color" content="#1f4536">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="simge-192.png"><link rel="apple-touch-icon" href="simge-180.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Hayvan Atlası">
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#1f4536;color:#17251e;font:17px/1.5 system-ui,"Segoe UI",Arial,sans-serif;padding:20px}
+main{background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:400px;text-align:center}img{width:88px;height:88px}h1{font-size:1.35em;margin:12px 0 6px}p{margin:0 0 16px;color:#55665c}
+form{text-align:left}label{font-weight:600;display:block;margin-bottom:6px}input[type=password],input[type=text]{width:100%;font:inherit;padding:12px 14px;border:1px solid #93a89c;border-radius:10px}
+.g{display:flex;gap:8px;align-items:center;font-weight:400;margin:12px 0 18px}.g input{width:20px;height:20px}button{width:100%;font:inherit;font-weight:600;border:0;border-radius:10px;padding:13px;background:#1f4536;color:#fff}button:disabled{opacity:.6}
+#h{color:#b52d17;margin:14px 0 0;font-weight:600}:focus-visible{outline:3px solid #d97706;outline-offset:2px}[hidden]{display:none!important}</style></head>
+<body><main><img src="simge-192.png" alt=""><h1>Hayvan Sağlığı Atlası</h1><p id="d" role="status">Açılıyor…</p>
+<form id="f" hidden><label for="s">Şifre</label><input id="s" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+<label class="g"><input type="checkbox" id="g">Şifreyi göster</label><button id="b">Aç</button><p id="h" role="alert"></p></form></main>
+<script>
+(function(){
+var E=function(i){return document.getElementById(i)};
+function b64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
+// Anahtar telefonda, dışarı okunamayan biçimde saklanır.
+function db(){return new Promise(function(y,n){var r=indexedDB.open('kilit',1);r.onupgradeneeded=function(){r.result.createObjectStore('a')};r.onsuccess=function(){y(r.result)};r.onerror=function(){n(r.error)}})}
+function is(mod,f){return db().then(function(d){return new Promise(function(y,n){var t=d.transaction('a',mod),r=f(t.objectStore('a'));t.oncomplete=function(){d.close();y(r.result)};t.onerror=t.onabort=function(){d.close();n(t.error)}})})}
+function al(){return is('readonly',function(o){return o.get('k')}).catch(function(){})}
+function koy(v){return is('readwrite',function(o){return v?o.put(v,'k'):o.delete('k')}).catch(function(){})}
+function ac(k,veri){return crypto.subtle.decrypt({name:'AES-GCM',iv:veri.subarray(0,12)},k,veri.subarray(12))}
+function uret(s,m){return crypto.subtle.importKey('raw',new TextEncoder().encode(s.normalize('NFKC').trim()),'PBKDF2',false,['deriveKey']).then(function(h){return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(m.tuz),iterations:m.tur},h,{name:'AES-GCM',length:256},false,['decrypt'])})}
+async function ag(ms){var c=new AbortController(),t=setTimeout(function(){c.abort()},ms);try{var r=await fetch('surum.json',{cache:'no-store',signal:c.signal});return r.ok?await r.json():null}catch(e){return null}finally{clearTimeout(t)}}
+async function kayitli(){try{var c=await caches.open('veri'),r=await c.match('surum');if(!r)return null;var m=await r.json();return await c.match(m.dosya)?m:null}catch(e){return null}}
+async function indir(m){
+  var r=await fetch(m.dosya);if(!r.ok)throw Error('indirme');
+  var n=0,p=[],o=r.body.getReader(),x;while(!(x=await o.read()).done){p.push(x.value);n+=x.value.length;E('d').textContent='İndiriliyor… %'+Math.min(100,Math.round(n/m.boy*100))}
+  if(n!=m.boy)throw Error('yarim');
+  var v=new Uint8Array(n),i=0;p.forEach(function(q){v.set(q,i);i+=q.length});
+  try{var c=await caches.open('veri');await c.put(m.dosya,new Response(v));await c.put('surum',new Response(JSON.stringify(m)));(await c.keys()).forEach(function(q){if(!q.url.endsWith('/'+m.dosya)&&!q.url.endsWith('/surum'))c.delete(q)})}catch(e){}
+  return v;
+}
+async function goster(k,m,yeni){
+  var c=yeni?null:await (await caches.open('veri')).match(m.dosya),v=c?new Uint8Array(await c.arrayBuffer()):await indir(m);
+  var h=new TextDecoder().decode(await ac(k,v)),bas='<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="simge-180.png"><meta name="robots" content="noindex,nofollow">';
+  h=h.replace('<title>',function(){return bas+'<title>'});
+  document.open();document.write(h);document.close();
+}
+function sor(m,ilet){
+  E('d').textContent=ilet||'Açmak için size verilen şifreyi yazın.';E('f').hidden=false;E('s').focus();
+  E('g').onchange=function(){E('s').type=this.checked?'text':'password'};
+  E('f').onsubmit=async function(e){
+    e.preventDefault();E('h').textContent='';E('b').disabled=true;E('b').textContent='Bakılıyor…';
+    var k;
+    try{k=await uret(E('s').value,m);await ac(k,b64(m.deneme))}catch(x){E('h').textContent='Şifre yanlış. Büyük ve küçük harflere dikkat edin.';E('b').disabled=false;E('b').textContent='Aç';E('s').select();return}
+    try{await koy({k:k,tuz:m.tuz});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});await goster(k,m,true)}
+    catch(x){E('d').textContent='Program inemedi.';E('h').textContent='İnternet bağlantınızı kontrol edip yeniden deneyin.';E('b').disabled=false;E('b').textContent='Aç'}
+  };
+}
+(async function(){
+  if(!window.isSecureContext||!window.crypto||!crypto.subtle||!window.indexedDB||!window.caches){E('d').textContent='Bu tarayıcı desteklenmiyor. Android’de Chrome, iPhone’da Safari ile açın ve gizli sekme kullanmayın.';return}
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+  var a=await al(),eski=await kayitli(),m=await ag(eski&&a?3000:15000);
+  if(a&&m&&a.tuz!=m.tuz){await koy(null);await caches.delete('veri');return sor(m,'Şifre değişti. Yeni şifreyi yazın.')}
+  if(a&&eski&&eski.tuz==a.tuz){ // eldeki sürüm hemen açılır, yenisi arkada iner
+    if(m&&m.dosya!=eski.dosya&&navigator.serviceWorker)navigator.serviceWorker.ready.then(function(r){r.active.postMessage(m)});
+    try{return await goster(a.k,eski)}catch(e){}
+  }
+  if(!m){E('d').textContent='İlk açılış için internet gerekir. Bağlantıyı açıp sayfayı yenileyin.';return}
+  if(a)try{return await goster(a.k,m,true)}catch(e){}
+  sor(m);
+})();
+})();
+</script></body></html>
